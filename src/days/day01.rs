@@ -20,6 +20,23 @@ struct IdCount {
 	key: u64
 }
 
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum OrderableCount {
+	Counts(IdCount),
+	ReversedCounts(Reverse<IdCount>)
+}
+
+
+impl OrderableCount {
+	fn get_key(&self) -> u64 {
+		match &self {
+			OrderableCount::Counts(count) => count.key,
+			OrderableCount::ReversedCounts(count) => count.0.key
+		}
+	}
+}
+
+
 fn load_input(path: & std::path::Path) -> Result<String, String> {
 	match read_to_string(path) {
 		Err(e) => Err(format!("Caught error {} reading {:?}", e, path)),
@@ -41,12 +58,17 @@ fn parse_input(input_text: String) -> Result<HashMap<u64, u64>, String> {
 }
 
 
-fn product_three_smallest(counts: HashMap<u64, u64>) -> Result<String, String> {
-	let mut heap: BinaryHeap<Reverse<IdCount>> = counts.into_iter().map(|(key, count)| Reverse(IdCount{count, key})).collect();
+fn product_three_largest(counts: HashMap<u64, u64>, reversed: bool) -> Result<String, String> {
+	let mut heap: BinaryHeap<OrderableCount> = BinaryHeap::new();
+	if reversed {
+		heap = counts.into_iter().map(|(key, count)| OrderableCount::ReversedCounts(Reverse(IdCount{count, key}))).collect();
+	} else {
+		heap = counts.into_iter().map(|(key, count)| OrderableCount::Counts(IdCount{count, key})).collect();
+	};
 	let mut result = 1;
 	for i in 1..4 {
 		if let Some(v) = heap.pop() {
-			result *= v.0.key;
+			result *= v.get_key();
 		} else {
 			return Err(String::from("Found less than three distinct items"));
 		}
@@ -54,31 +76,19 @@ fn product_three_smallest(counts: HashMap<u64, u64>) -> Result<String, String> {
 	Ok(result.to_string())
 }
 
-fn product_three_largest(counts: HashMap<u64, u64>) -> Result<String, String> {
-	let mut heap: BinaryHeap<IdCount> = counts.into_iter().map(|(key, count)| IdCount{count, key}).collect();
-	let mut result = 1;
-	for i in 1..4 {
-		if let Some(v) = heap.pop() {
-			result *= v.key;
-		} else {
-			return Err(String::from("Found less than three distinct items"));
-		}
-	}
-	Ok(result.to_string())
-}
 
 impl AoCSolution for Solution {
 	
 	fn part_01(&self, input: &std::path::Path) -> Result<String, String> {
 		let input_txt = load_input(input)?;
 		let counts = parse_input(input_txt)?;
-		product_three_largest(counts)
+		product_three_largest(counts, false)
 	}
 
 	fn part_02(&self, input: &std::path::Path) -> Result<String, String> {
 		let input_txt = load_input(input)?;
 		let counts = parse_input(input_txt)?;
-		product_three_smallest(counts)
+		product_three_largest(counts, true)
 	}
 
 }
@@ -114,14 +124,14 @@ mod tests {
 	#[test]
 	fn test_part_1() {
 		let counts = parse_input(INPUT.to_string()).unwrap();
-		let result = product_three_largest(counts).unwrap();
+		let result = product_three_largest(counts, false).unwrap();
 		assert_eq!(result, String::from("186276"))
 	}
 
 	#[test]
 	fn test_part_2() {
 		let counts = parse_input(INPUT.to_string()).unwrap();
-		let result = product_three_smallest(counts).unwrap();
+		let result = product_three_largest(counts, true).unwrap();
 		assert_eq!(result, String::from("193050"))
 	}
 
