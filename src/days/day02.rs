@@ -1,9 +1,10 @@
+use std::collections::HashMap;
 use super::AoCSolution;
 
 #[derive(Clone, Copy)]
 pub struct Solution;
 
-#[derive(Copy, Clone)]
+#[derive(Copy, Clone, Eq, PartialEq, Debug, Hash)]
 enum Waypoint {
 	Red,
 	Orange,
@@ -28,6 +29,21 @@ impl TryFrom<char> for Waypoint {
 	}
 }
 
+impl TryFrom<u8> for Waypoint {
+	type Error = String;
+	fn try_from(val: u8) -> Result<Self, Self::Error> {
+		match val % 6 {
+			0 => Ok(Waypoint::Red),
+			1 => Ok(Waypoint::Orange),
+			2 => Ok(Waypoint::Yellow),
+			3 => Ok(Waypoint::Green),
+			4 => Ok(Waypoint::Blue),
+			5 => Ok(Waypoint::Violet),
+			_ => Err(format!("Unexpected error parsing {val} to Waypoint"))
+		}
+	}
+}
+
 impl Waypoint {
 	fn distance_to(&self, next: &Waypoint) -> u64{
 		let distance = (*next as i8) - (*self as i8);
@@ -36,6 +52,11 @@ impl Waypoint {
 		} else {
 			distance as u64
 		}
+	}
+
+	fn get_for_distance(&self, distance: u8) -> Result<Waypoint, String> {
+		let val = *self as u8;
+		((val + distance) % 6).try_into()
 	}
 }
 
@@ -59,6 +80,35 @@ fn parse_input(input: &std::path::Path) -> Result<String, String> {
 }
 
 
+fn greedy_distance(instructions: &str) -> Result<u64, String> {
+	let mut counts: HashMap<Waypoint, u64> = HashMap::new();
+	let mut distance = 0u64;
+	for next_inst in instructions.chars() {
+		let wp: Waypoint = next_inst.try_into()?;
+		counts.entry(wp).and_modify(|count| *count += 1).or_insert(1);
+	}
+	let mut current = Waypoint::Red;
+	while !counts.is_empty() {
+		for d in (1..7).rev() {
+			let wp = current.get_for_distance(d)?;
+			let Some(count) = counts.get_mut(&wp) else {
+				continue;
+			};
+			if *count != 0 {
+				current = wp;
+				*count -= 1;
+			}
+			if *count == 0 {
+				counts.remove(&wp);
+			}
+			distance += d as u64;
+			break;
+		}
+	}
+	Ok(distance)
+}
+
+
 impl AoCSolution for Solution {
 	fn part_01(&self, input: &std::path::Path) -> Result<String, String> {
 	    let instructions = parse_input(input)?;
@@ -67,7 +117,9 @@ impl AoCSolution for Solution {
 	}
 
 	fn part_02(&self, input: &std::path::Path) -> Result<String, String> {
-	    Ok(String::from("Not implemented"))
+	    let instructions = parse_input(input)?;
+	    let distance = greedy_distance(instructions.trim())?;
+	    Ok(format!("{}", distance))
 	}
 
 	fn day_string(&self) -> String {
@@ -103,5 +155,29 @@ mod test {
 		assert_eq!(30, total_distance_travelled("vbgyor").unwrap());
 		assert_eq!(35, total_distance_travelled("vvvvvv").unwrap());
 
+	}
+
+	#[test]
+	fn test_get_distance() {
+		assert_eq!(Waypoint::Red.get_for_distance(6).unwrap(), Waypoint::Red);
+		assert_eq!(Waypoint::Red.get_for_distance(5).unwrap(), Waypoint::Violet);
+		assert_eq!(Waypoint::Red.get_for_distance(4).unwrap(), Waypoint::Blue);
+		assert_eq!(Waypoint::Red.get_for_distance(3).unwrap(), Waypoint::Green);
+		assert_eq!(Waypoint::Red.get_for_distance(2).unwrap(), Waypoint::Yellow);
+		assert_eq!(Waypoint::Red.get_for_distance(1).unwrap(), Waypoint::Orange);
+		assert_eq!(Waypoint::Yellow.get_for_distance(6).unwrap(), Waypoint::Yellow);
+		assert_eq!(Waypoint::Yellow.get_for_distance(5).unwrap(), Waypoint::Orange);
+		assert_eq!(Waypoint::Yellow.get_for_distance(4).unwrap(), Waypoint::Red);
+		assert_eq!(Waypoint::Yellow.get_for_distance(3).unwrap(), Waypoint::Violet);
+		assert_eq!(Waypoint::Yellow.get_for_distance(2).unwrap(), Waypoint::Blue);
+		assert_eq!(Waypoint::Yellow.get_for_distance(1).unwrap(), Waypoint::Green);
+	}
+
+	#[test]
+	fn test_greedy_distance() {
+		assert_eq!(32, greedy_distance("rybryb").unwrap());
+		assert_eq!(33, greedy_distance("vrvbvg").unwrap());
+		assert_eq!(55, greedy_distance("groovyyoyo").unwrap());
+		assert_eq!(103, greedy_distance("roygbvroygbvroygbv").unwrap());
 	}
 }
