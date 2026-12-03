@@ -1,6 +1,7 @@
 use std::fmt::Display;
 
 pub mod day01;
+pub mod day02;
 
 
 trait AoCSolution {
@@ -8,6 +9,8 @@ trait AoCSolution {
 	fn part_01(&self, input: &std::path::Path) -> Result<String, String>;
 
 	fn part_02(&self, input: &std::path::Path) -> Result<String, String>;
+
+	fn day_string(&self) -> String;
 }
 
 use clap::{
@@ -56,14 +59,14 @@ fn validate_puzzle_path(path: &Option<std::path::PathBuf>, day: u8) -> Result<st
 }
 
 
-fn solve_puzzle<T: AoCSolution + Display>(day_solution: T, input: &std::path::Path, part: AocPart) -> Result<(), String>{
+fn solve_puzzle<T: AoCSolution + ?Sized>(day_solution: Box<T>, input: &std::path::Path, part: AocPart) -> Result<(), String>{
 	if part == AocPart::One || part == AocPart::All {
 		let result = day_solution.part_01(input)?;
-		println!("Day {day_solution} Part 1 - {result}");
+		println!("Day {} Part 1 - {result}", day_solution.day_string());
 	}
 	if part == AocPart::Two || part == AocPart::All {
 		let result = day_solution.part_02(input)?;
-		println!("Day {day_solution} Part 2 - {result}");
+		println!("Day {} Part 2 - {result}", day_solution.day_string());
 	}
 	Ok(())
 }
@@ -85,10 +88,11 @@ pub struct AoC {
 impl AoC {
 	pub fn dispatch_to_day(&self) -> Result<(), String>{
 		let path = validate_puzzle_path(&self.input, self. day)?;
-		let solution = match self.day {
-			1 => Ok(day01::Solution),
-			_ => Err(format!("Solution not implemented for {:02}", self.day))
-		}?;
+		let solution: Box<dyn AoCSolution> = match self.day {
+			1 => Box::new(day01::Solution),
+			2 => Box::new(day02::Solution),
+			_ => return Err(format!("Solution not implemented for {:02}", self.day))
+		};
 		solve_puzzle(solution, path.as_path(), self.part)?;
 		Ok(())
 	}

@@ -1,18 +1,11 @@
 use std::collections::{BinaryHeap, HashMap};
 use std::cmp::Reverse;
-use std::fmt;
 use std::fs::read_to_string;
 
 use super::{AoCSolution};
 
+#[derive(Clone, Copy)]
 pub struct Solution;
-
-impl fmt::Display for Solution {
-	fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-		write!(f, "{}", "01")
-	}
-}
-
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct IdCount {
@@ -59,14 +52,14 @@ fn parse_input(input_text: String) -> Result<HashMap<u64, u64>, String> {
 
 
 fn product_three_largest(counts: HashMap<u64, u64>, reversed: bool) -> Result<String, String> {
-	let mut heap: BinaryHeap<OrderableCount> = BinaryHeap::new();
+	let mut heap: BinaryHeap<OrderableCount>;
 	if reversed {
 		heap = counts.into_iter().map(|(key, count)| OrderableCount::ReversedCounts(Reverse(IdCount{count, key}))).collect();
 	} else {
 		heap = counts.into_iter().map(|(key, count)| OrderableCount::Counts(IdCount{count, key})).collect();
 	};
 	let mut result = 1;
-	for i in 1..4 {
+	for _ in 1..4 {
 		if let Some(v) = heap.pop() {
 			result *= v.get_key();
 		} else {
@@ -89,6 +82,10 @@ impl AoCSolution for Solution {
 		let input_txt = load_input(input)?;
 		let counts = parse_input(input_txt)?;
 		product_three_largest(counts, true)
+	}
+
+	fn day_string(&self) -> String {
+		String::from("01")
 	}
 
 }
@@ -119,7 +116,6 @@ mod tests {
 		43
 		43
 		76";
-	const part_1_answer: u64 = 186276;
 
 	#[test]
 	fn test_part_1() {
